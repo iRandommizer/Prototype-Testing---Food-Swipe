@@ -1,0 +1,613 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background: #f0f0f0;
+    height: 100vh;
+    overflow: hidden;
+    position: relative;
+}
+
+.app-container {
+    max-width: 375px;
+    height: 100vh;
+    margin: 0 auto;
+    position: relative;
+    background: url('img/Map_Placeholder_1@3x.png') center center / cover no-repeat,
+        linear-gradient(180deg, #E8D5F2 0%, #F3E7FC 100%);
+    overflow: hidden;
+    padding-bottom: 60px;
+}
+
+/* Header */
+.header {
+    background: white;
+    padding: 20px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    position: relative;
+    z-index: 100;
+}
+
+.header h1 {
+    color: #8B5CF6;
+    font-size: 28px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.card {
+    position: absolute;
+    width: calc(100% - 40px);
+    height: calc(100% - 40px);
+    background: white;
+    border-radius: 20px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+    cursor: grab;
+    overflow: hidden;
+    /* Add these lines for centering */
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    /* This centers it relative to its parent's center */
+    /* Keep the existing transition */
+    transition: transform 0.2s, opacity 0.2s;
+}
+
+/* Card in Minimized State */
+.card.minimized {
+    width: calc(100% - 40px);
+    height: 120px;
+    bottom: 20px;
+    left: 20px;
+    top: auto;
+    transform: none !important;
+    cursor: pointer;
+    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.15);
+    z-index: 100;
+    overflow: hidden;
+    transition: all 0.3s ease-in-out;
+    display: flex;
+    /* Change to flex layout */
+    align-items: center;
+}
+
+/* Minimized card content area */
+.card.minimized .card-content {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    overflow: hidden;
+    padding: 0;
+}
+
+/* Hide description and details when minimized */
+.card.minimized .location-description,
+.card.minimized .location-details {
+    display: none;
+}
+
+/* Minimized card image container */
+.card.minimized .card-image-container {
+    height: 100%;
+    width: 100px;
+    flex-shrink: 0;
+    border-radius: 15px;
+    margin-right: 15px;
+    overflow: hidden;
+}
+
+.card.minimized .card-image {
+    height: 100%;
+    width: 100%;
+    object-fit: cover;
+}
+
+/* Minimized card header - now takes remaining space */
+.card.minimized .card-header {
+    flex: 1;
+    padding: 15px 15px 15px 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    height: 100%;
+}
+
+.card.minimized .location-name {
+    font-size: 18px;
+    /* Smaller font size for name */
+    margin-bottom: 4px;
+}
+
+.card.minimized .location-price {
+    font-size: 12px;
+    padding: 4px 8px;
+}
+
+/* Hide swipe indicators and dots when minimized */
+.card.minimized .swipe-indicator,
+.card.minimized .image-dots,
+.card.minimized .image-click-area,
+.card.minimized .scroll-indicator-arrow {
+    display: none;
+}
+
+/* Title and Price Row */
+.title-price-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 8px;
+}
+
+/* Title and rating in one row */
+.card.minimized .title-rating-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    width: 100%;
+}
+
+/* Update minimized view layout */
+.card.minimized .title-price-row {
+    margin-bottom: 4px;
+}
+
+.card.minimized .location-name {
+    font-size: 18px;
+    margin-right: 8px;
+}
+
+.card.minimized .rating-display {
+    margin-bottom: 6px;
+}
+
+/* Update minimized view */
+.card.minimized .star-icon {
+    width: 12px;
+    height: 12px;
+}
+
+.card.minimized .rating-number {
+    font-size: 14px;
+    margin-left: 4px;
+}
+
+/* Tags in minimized view */
+.card.minimized .location-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+}
+
+.card.minimized .tag {
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 12px;
+}
+
+/* Card Stack */
+.card-stack {
+    position: relative;
+    height: calc(100vh - 80px - 60px);
+    padding-bottom: 140px;
+        /* Add extra padding to make space for minimized card */
+}
+
+.card {
+    position: absolute;
+    width: calc(100% - 40px);
+    height: calc(100% - 40px);
+    background: white;
+    border-radius: 20px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+    cursor: grab;
+    overflow: hidden;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    /* Smooth transition for all properties */
+    transform-origin: center center;
+    /* Expand from center */
+}
+
+.card.dragging {
+    transition: none;
+    cursor: grabbing;
+}
+
+.card.swiped-right {
+    transform: translateX(150%) rotate(20deg);
+    opacity: 0;
+}
+
+.card.swiped-left {
+    transform: translateX(-150%) rotate(-20deg);
+    opacity: 0;
+}
+
+/* Stack effect */
+.card:nth-child(1) {
+    z-index: 3;
+}
+
+.card:nth-child(2) {
+    z-index: 2;
+    transform: scale(0.95) translateY(10px);
+}
+
+.card:nth-child(3) {
+    z-index: 1;
+    transform: scale(0.9) translateY(20px);
+}
+
+/* Image Gallery */
+.card-image-container {
+    position: relative;
+    height: 60vh;
+    /* Changed from auto to fixed height for the container */
+    overflow: hidden;
+    background: #F3F4F6;
+}
+
+.card-images {
+    display: flex;
+    height: 100%;
+    transition: transform 0.3s ease;
+    white-space: nowrap;
+}
+
+.card-image {
+    width: 100%;
+    height: 100%;
+    /* Make individual images take full height of card-images */
+    object-fit: cover;
+    display: block;
+    flex-shrink: 0;
+}
+
+/* Transition state for expanding from minimized */
+.card.expanding {
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    /* Smooth easing for natural expansion */
+}
+
+.image-dots {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 6px;
+    z-index: 10;
+}
+
+.dot {
+    width: 10px;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.5);
+    border-radius: 3px;
+    transition: all 0.3s;
+}
+
+.dot.active {
+    background: rgb(139,92,246);
+    width: 40px;
+    border-radius: 3px;
+}
+
+/* New: Clickable overlay for image navigation */
+.image-click-area {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 5;
+    /* Above images, below dots/indicators */
+    cursor: pointer;
+}
+
+/* Swipe Indicators */
+.swipe-indicator {
+    position: absolute;
+    top: 30px;
+    padding: 10px 20px;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 24px;
+    opacity: 0;
+    transition: all 0.2s;
+    z-index: 20;
+}
+
+.swipe-indicator.like {
+    left: 30px;
+    background: #10B981;
+    color: white;
+    border: 3px solid #10B981;
+}
+
+.swipe-indicator.nope {
+    right: 30px;
+    background: #EF4444;
+    color: white;
+    border: 3px solid #EF4444;
+}
+
+.swipe-indicator.hide {
+    left: 50%;
+    transform: translateX(-50%);
+    background: #6B7280;
+    color: white;
+    border: 3px solid #6B7280;
+}
+
+.swipe-indicator.visible {
+    opacity: 1;
+}
+
+/* Card Content */
+.card-content {
+    padding: 0;
+    height: 100%;
+    overflow-y: auto;
+    position: relative;
+
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+.card-content::-webkit-scrollbar {
+    display: none;
+}
+
+.card-header,
+.location-description,
+.location-tags {
+    padding: 0 20px;
+}
+
+.card-header {
+    padding-top: 12px;
+}
+
+.location-name {
+    font-size: 24px;
+    font-weight: 700;
+    color: #1F2937;
+    margin: 0;
+    flex: 1;
+    margin-right: 12px;
+}
+
+.location-price {
+    display: inline-block;
+    background: #8B5CF6;
+    color: white;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.location-description {
+    color: #6B7280;
+    font-size: 15px;
+    line-height: 1.5;
+    margin: 12px 0;
+}
+
+/* Tags styling */
+.location-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 0;
+    justify-content: flex-start;
+    padding-left: 0;
+}
+
+.tag {
+    background: #F3E7FC;
+    color: #8B5CF6;
+    padding: 6px 12px;
+    border-radius: 15px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+/* Location Details (Contact/Address) */
+.location-details {
+    padding: 0 20px;
+    margin-top: 20px;
+}
+
+.location-details .info-item {
+    display: flex;
+    align-items: baseline;
+    margin-bottom: 10px;
+}
+
+.location-details .info-item:last-child {
+    margin-bottom: 0;
+}
+
+.location-details strong {
+    color: #1F2937;
+    font-weight: 600;
+    margin-right: 8px;
+    flex-shrink: 0;
+}
+
+.location-details .info-text {
+    color: #6B7280;
+    font-size: 15px;
+    line-height: 1.5;
+    flex-grow: 1;
+}
+
+/* Results Section */
+.results {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: white;
+    z-index: 200;
+    display: none;
+    padding: 40px 20px;
+    overflow-y: auto;
+}
+
+.results.show {
+    display: block;
+}
+
+.results h2 {
+    color: #8B5CF6;
+    font-size: 28px;
+    margin-bottom: 20px;
+    text-align: center;
+}
+
+.group-score {
+    background: linear-gradient(135deg, #8B5CF6, #A78BFA);
+    color: white;
+    padding: 30px;
+    border-radius: 20px;
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.score-number {
+    font-size: 48px;
+    font-weight: 700;
+    margin-bottom: 10px;
+}
+
+.restart-btn {
+    width: 100%;
+    background: #8B5CF6;
+    color: white;
+    border: none;
+    padding: 15px;
+    border-radius: 25px;
+    font-size: 16px;
+    font-weight: 600;
+    margin-top: 20px;
+    cursor: pointer;
+}
+
+/* Scroll Indicator Arrow */
+.scroll-indicator-arrow {
+    position: absolute;
+    bottom: 10px;
+    /* Distance from the bottom of the card */
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 8px solid transparent;
+    border-right: 8px solid transparent;
+    border-top: 8px solid rgba(139, 92, 246, 0.6);
+    /* Translucent black arrow */
+    opacity: 0;
+    /* Hidden by default */
+    transition: opacity 0.3s ease-in-out;
+    z-index: 10;
+    /* Ensure it's above other content */
+    pointer-events: none;
+    /* Allows clicks/swipes to pass through */
+}
+
+.scroll-indicator-arrow.visible {
+    opacity: 1;
+}
+
+/* Swipe Feedback Overlay */
+.swipe-feedback-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 20px;
+    /* Match card border-radius */
+    opacity: 0;
+    /* Hidden by default */
+    z-index: 50;
+    /* Above card content, below swipe indicators */
+    pointer-events: none;
+    /* Allow interaction with elements beneath */
+    transition: opacity 0.1s ease-out;
+    /* Dissolve animation */
+}
+
+.swipe-feedback-overlay.liked {
+    background-color: rgba(16, 185, 129, 0.7);
+    /* Green, matching LIKE indicator */
+    opacity: 1;
+}
+
+.swipe-feedback-overlay.noped {
+    background-color: rgba(239, 68, 68, 0.7);
+    /* Red, matching NOPE indicator */
+    opacity: 1;
+}
+
+/* Title and Rating Row */
+.title-rating-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 8px;
+}
+
+.location-name {
+    font-size: 24px;
+    font-weight: 700;
+    color: #1F2937;
+    margin: 0;
+    flex: 1;
+    margin-right: 12px;
+}
+
+/* Rating Display - now on its own line */
+.rating-display {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-bottom: 12px;
+}
+
+.star-icon.filled {
+    color: #FCD34D;
+    /* Golden yellow for filled stars */
+}
+
+.star-icon.empty {
+    color: #E5E7EB;
+    /* Light gray for empty stars */
+}
+
+.star-icon {
+    width: 16px;
+    height: 16px;
+}
+
+.rating-number {
+    font-size: 16px;
+    font-weight: 600;
+    color: #374151;
+    margin-left: 6px;
+    /* Add space between stars and number */
+}

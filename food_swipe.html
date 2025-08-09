@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Food Swipe - Find Your Next Meal</title>
+    <link rel="stylesheet" href="prototype_A.css">
+    <link rel="stylesheet" href="Core_UI.css">
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <div class="header">
+            <h1>FoodSwipe</h1>
+        </div>
+
+        <!-- Card Stack -->
+        <div class="card-stack" id="cardStack"></div>
+
+        <!-- Undo Button -->
+        <div class="floating-undo" id="undoBtn" style="display: none;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M3 7v6h6" />
+                <path d="M21 17a9 9 0 00-9-9 9 9 0 00-6 2.3L3 13" />
+            </svg>
+        </div>
+
+        <div class="bottom-nav">
+            <div class="nav-item">
+                <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                </svg>
+            </div>
+            <div class="nav-item">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"></circle>
+                    <polygon points="16.24,7.76 14.12,14.12 7.76,16.24 9.88,9.88" stroke="currentColor" stroke-width="2" fill="none">
+                    </polygon>
+                </svg>
+            </div>
+            <div class="nav-item">
+                <div class="heart-container">
+                    <svg class="nav-icon heart-icon" viewBox="0 0 26 26">
+                        <!-- Purple circle background -->
+                        <circle cx="12.5" cy="12" r="12" fill="#8B5CF6" />
+                        <!-- White heart outline -->
+                        <path fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
+                            d="M8.5 10.5a2 2 0 014 0c0-.5.5-2 2-2a2 2 0 012 2c0 2.5-3.5 5.5-4 6-.5-.5-4-3.5-4-6z" />
+                    </svg>
+                    <div class="counter-badge" id="likeCounter">0</div>
+                </div>
+            </div>
+            <div class="nav-item">
+                <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                </svg>
+            </div>
+            <div class="nav-item">
+                <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                </svg>
+            </div>
+        </div>
+
+        <!-- Results -->
+        <div class="results" id="results">
+            <h2>Group Results</h2>
+            <div class="group-score">
+                <div class="score-number" id="groupScore">0</div>
+            </div>
+            <button class="restart-btn" id="restartBtn">Swipe Again</button>
+        </div>
+    </div>
+
+    <!-- Your script tags should usually go before the closing </body> tag -->
+    <script src="location_data.js"></script>
+
+    <script>
+        let currentIndex = 0;
+        let userPreferences = [];
+        let isDragging = false;
+        let startX = 0;
+        let currentX = 0;
+        let cardBeingDragged = null;
+
+        // Add new global state variables
+        let isCardMinimized = false;
+        let startY = 0; // To capture initial Y position
+        let currentY = 0; // To capture current Y position
+
+        // Group simulation variables
+        let groupMembers = [
+            { name: "Alex", speed: 2000, preference: 0.6 }, // Likes 60% of places, swipes every 2 seconds
+            { name: "Sarah", speed: 3500, preference: 0.4 }, // Likes 40% of places, swipes every 3.5 seconds
+            { name: "Mike", speed: 1800, preference: 0.7 }, // Likes 70% of places, swipes every 1.8 seconds
+            { name: "Emma", speed: 2800, preference: 0.3 }  // Likes 30% of places, swipes every 2.8 seconds
+        ];
+
+        let groupPreferences = {}; // Store group votes: { locationId: { Alex: 1, Sarah: -1, ... } }
+        let groupSimulationActive = false;
+        let groupTimeouts = []; // Store timeout IDs for cleanup
+
+        // Add this after your existing variable declarations
+        let sharedGroupPreferences = {};
+        let sharedUserPreferences = [];
+
+        // Load shared data when page loads
+        function loadSharedData() {
+            const savedGroupData = localStorage.getItem('groupPreferences');
+            const savedUserData = localStorage.getItem('userPreferences');
+
+            if (savedGroupData) {
+                sharedGroupPreferences = JSON.parse(savedGroupData);
+            }
+            if (savedUserData) {
+                sharedUserPreferences = JSON.parse(savedUserData);
+            }
+        }
+        
+        // Save data to localStorage
+        function saveSharedData() {
+            localStorage.setItem('groupPreferences', JSON.stringify(groupPreferences));
+            localStorage.setItem('userPreferences', JSON.stringify(userPreferences));
+        }
+
+        function createCard(location) {
+                const card = document.createElement('div');
+                card.className = 'card';
+
+                const imageTags = location.images.map(imageSrc => `<img src="${imageSrc}" class="card-image" alt="${location.name}">`).join('');
+                const dotIndicators = location.images.map((_, index) => `<div class="dot ${index === 0 ? 'active' : ''}"></div>`).join('');
+
+                // Generate 5 star rating display
+                const rating = location.rating || 0;
+                const fullStars = Math.floor(rating);
+                const hasHalfStar = rating % 1 >= 0.5;
+                let starsHTML = '';
+
+                // Add full stars
+                for (let i = 0; i < fullStars; i++) {
+                    starsHTML += `<svg class="star-icon filled" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                    </svg>`;
+                }
+
+                // Add half star if needed
+                if (hasHalfStar) {
+                    starsHTML += `<svg class="star-icon half" viewBox="0 0 24 24" fill="currentColor">
+                        <defs>
+                            <linearGradient id="halfStar">
+                                <stop offset="50%" stop-color="#FCD34D"/>
+                                <stop offset="50%" stop-color="#E5E7EB"/>
+                            </linearGradient>
+                        </defs>
+                        <path fill="url(#halfStar)" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                    </svg>`;
+                }
+
+                // Add empty stars to complete 5 stars
+                const remainingStars = 5 - fullStars - (hasHalfStar ? 1 : 0);
+                for (let i = 0; i < remainingStars; i++) {
+                    starsHTML += `<svg class="star-icon empty" viewBox="0 0 24 24" fill="currentColor">
+                        <path fill="#E5E7EB" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                    </svg>`;
+                }
+
+                card.innerHTML = `
+                    <div class="swipe-indicator like">✓ LIKE</div>
+                    <div class="swipe-indicator nope">✗ NOPE</div>
+                    <div class="swipe-indicator hide">HIDE</div>
+                    <div class="swipe-feedback-overlay"></div>
+                    <div class="card-content">
+                        <div class="card-image-container">
+                            <div class="card-images">
+                                ${imageTags}
+                            </div>
+                            <div class="image-dots">
+                                ${dotIndicators}
+                            </div>
+                            <div class="image-click-area"></div>
+                        </div>
+                        <div class="card-header">
+                            <div class="title-price-row">
+                                <h2 class="location-name">${location.name}</h2>
+                                <span class="location-price">${location.price}</span>
+                            </div>
+                            <div class="rating-display">
+                                ${starsHTML}
+                                <span class="rating-number">${location.rating || 'N/A'}</span>
+                            </div>
+                            <div class="location-tags">
+                                ${location.tags.map(tag => `<span class="tag">${tag}</span>`).join('')}
+                            </div>
+                        </div>
+                        <p class="location-description">${location.description}</p>
+
+                        <div class="location-details">
+                            <div class="info-item">
+                                <strong>Contact:</strong> <span class="info-text">${location.contact}</span>
+                            </div>
+                            <div class="info-item">
+                                <strong>Address:</strong> <span class="info-text">${location.address}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="scroll-indicator-arrow"></div>
+                `;
+
+                return card;
+            }
+
+        function addSwipeHandlers(card) {
+            card.addEventListener('mousedown', handleStart);
+            card.addEventListener('mousemove', handleMove);
+            card.addEventListener('mouseup', handleEnd);
+            card.addEventListener('mouseleave', handleEnd);
+
+            card.addEventListener('touchstart', handleStart);
+            card.addEventListener('touchmove', handleMove);
+            card.addEventListener('touchend', handleEnd);
+        }
+
+        // Function to manage scroll indicator visibility
+        function setupScrollIndicator(cardElement) {
+            const cardContent = cardElement.querySelector('.card-content');
+            const scrollIndicator = cardElement.querySelector('.scroll-indicator-arrow');
+
+            if (!cardContent || !scrollIndicator) return;
+
+            const toggleArrowVisibility = () => {
+                // Only show if content is actually scrollable
+                if (cardContent.scrollHeight > cardContent.clientHeight) {
+                    // Hide if scrolled to the very bottom (with a small tolerance)
+                    const isAtBottom = cardContent.scrollTop + cardContent.clientHeight >= cardContent.scrollHeight - 1;
+                    if (isAtBottom) {
+                        scrollIndicator.classList.remove('visible');
+                    } else {
+                        scrollIndicator.classList.add('visible');
+                    }
+                } else {
+                    // Content is not scrollable, always hide
+                    scrollIndicator.classList.remove('visible');
+                }
+            };
+
+            // Initial check when the card is rendered (with a small timeout for layout calculation)
+            setTimeout(toggleArrowVisibility, 50);
+
+            // Listen for scroll events on the content area to update visibility
+            cardContent.addEventListener('scroll', toggleArrowVisibility);
+        }
+
+        function setupImageNavigation(cardElement, images) {
+                // Hide dots and disable navigation if only one image
+                if (images.length <= 1) {
+                    const dotsContainer = cardElement.querySelector('.image-dots');
+                    if (dotsContainer) {
+                        dotsContainer.style.display = 'none';
+                    }
+                    const clickArea = cardElement.querySelector('.image-click-area');
+                    if (clickArea) {
+                        clickArea.style.display = 'none'; // Hide the click area too
+                    }
+                    return;
+                }
+
+                const imageClickArea = cardElement.querySelector('.image-click-area');
+                const cardImagesWrapper = cardElement.querySelector('.card-images');
+                const dots = cardElement.querySelectorAll('.dot');
+                let currentImageIndex = 0; // Local index for this card's images
+
+                function updateImageDisplay() {
+                    cardImagesWrapper.style.transform = `translateX(-${currentImageIndex * 100}%)`;
+                    dots.forEach((dot, idx) => {
+                        if (idx === currentImageIndex) {
+                            dot.classList.add('active');
+                        } else {
+                            dot.classList.remove('active');
+                        }
+                    });
+                }
+
+                imageClickArea.addEventListener('click', (e) => {
+                    // Prevent image navigation if the card is being dragged for a swipe
+                    if (isDragging) return;
+
+                    const rect = imageClickArea.getBoundingClientRect();
+                    const clickX = e.clientX - rect.left; // X position relative to the image container
+
+                    if (clickX < rect.width / 2) { // Click on left half
+                        currentImageIndex = Math.max(0, currentImageIndex - 1);
+                    } else { // Click on right half
+                        currentImageIndex = Math.min(images.length - 1, currentImageIndex + 1);
+                    }
+                    updateImageDisplay();
+                });
+            }
+
+        function renderCards() {
+            const cardStack = document.getElementById('cardStack');
+            cardStack.innerHTML = '';
+
+            if (currentIndex >= locations.length) {
+                showResults();
+                return;
+            }
+
+            const card = createCard(locations[currentIndex]);
+            cardStack.appendChild(card);
+
+            // Always add swipe handlers initially, minimizeCard will remove them if needed
+            addSwipeHandlers(card);
+
+            setupImageNavigation(card, locations[currentIndex].images);
+            setupScrollIndicator(card);
+
+            // If you want new cards to appear minimized if the previous one was minimized,
+            // uncomment the following block. Otherwise, new cards will always appear maximized.
+            /*
+            if (isCardMinimized) {
+                minimizeCard(card);
+            }
+            */
+        }
+
+        function handleStart(e) {
+            // Don't start dragging if card is minimized
+            if (isCardMinimized) {
+                return;
+            }
+
+            isDragging = true;
+            cardBeingDragged = e.currentTarget;
+            cardBeingDragged.classList.add('dragging');
+            startX = e.type.includes('mouse') ? e.clientX : e.touches[0].clientX;
+            startY = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
+            currentX = startX;
+            currentY = startY;
+        }
+
+        function handleMove(e) {
+            if (!isDragging || isCardMinimized) return;
+
+            e.preventDefault();
+
+            currentX = e.type.includes('mouse') ? e.clientX : e.touches[0].clientX;
+            currentY = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
+
+            const deltaX = currentX - startX;
+            const deltaY = currentY - startY;
+            const rotation = deltaX * 0.1;
+
+            // Combine the base -50% centering with the drag deltas
+            cardBeingDragged.style.transform = `translate(calc(-50% + ${deltaX}px), calc(-50% + ${deltaY}px)) rotate(${rotation}deg)`;
+
+            // Update indicators
+            const likeIndicator = cardBeingDragged.querySelector('.swipe-indicator.like');
+            const nopeIndicator = cardBeingDragged.querySelector('.swipe-indicator.nope');
+            const hideIndicator = cardBeingDragged.querySelector('.swipe-indicator.hide');
+
+            // Hide all indicators first
+            likeIndicator.classList.remove('visible');
+            nopeIndicator.classList.remove('visible');
+            hideIndicator.classList.remove('visible');
+
+            // Show appropriate indicator based on drag direction
+            if (deltaY > 50 && Math.abs(deltaX) < 50) {
+                // Dragging down - show Hide indicator
+                hideIndicator.classList.add('visible');
+            } else if (deltaX > 20) {
+                // Dragging right - show Like indicator
+                likeIndicator.classList.add('visible');
+            } else if (deltaX < -20) {
+                // Dragging left - show Nope indicator
+                nopeIndicator.classList.add('visible');
+            }
+        }
+
+
+        function handleEnd(e) {
+            if (!isDragging) return;
+
+            isDragging = false;
+            const currentCard = cardBeingDragged;
+            const swipeFeedbackOverlay = currentCard.querySelector('.swipe-feedback-overlay');
+            const deltaX = currentX - startX;
+            const deltaY = currentY - startY;
+
+            // Check for downward drag to minimize
+            if (deltaY > 100 && Math.abs(deltaX) < 50 && !isCardMinimized) {
+                minimizeCard(currentCard);
+                currentCard.style.transform = '';
+                currentCard.classList.remove('dragging');
+                // Hide all indicators
+                currentCard.querySelector('.swipe-indicator.like').classList.remove('visible');
+                currentCard.querySelector('.swipe-indicator.nope').classList.remove('visible');
+                currentCard.querySelector('.swipe-indicator.hide').classList.remove('visible');
+                cardBeingDragged = null;
+                return;
+            }
+
+            // Existing horizontal swipe logic
+            if (Math.abs(deltaX) > 100) {
+                const isLike = deltaX > 0;
+                userPreferences.push({
+                    locationName: locations[currentIndex].name,
+                    preference: isLike ? 1 : -1
+                });
+
+                if (userPreferences.length === 1) {
+                    startGroupSimulation();
+                }
+
+                updateSwipeCounter();
+                updateUndoButtonVisibility();
+
+                if (isLike) {
+                    swipeFeedbackOverlay.classList.add('liked');
+                } else {
+                    swipeFeedbackOverlay.classList.add('noped');
+                }
+
+                currentCard.classList.remove('dragging');
+
+                setTimeout(() => {
+                    currentCard.classList.add(isLike ? 'swiped-right' : 'swiped-left');
+
+                    setTimeout(() => {
+                        currentIndex++;
+                        renderCards();
+                        cardBeingDragged = null;
+                    }, 200);
+                }, 100);
+
+            } else {
+                // Reset if not a successful swipe or minimize
+                currentCard.style.transform = '';
+                currentCard.querySelector('.swipe-indicator.like').classList.remove('visible');
+                currentCard.querySelector('.swipe-indicator.nope').classList.remove('visible');
+                currentCard.querySelector('.swipe-indicator.hide').classList.remove('visible');
+                currentCard.classList.remove('dragging');
+                cardBeingDragged = null;
+            }
+        }
+
+
+        function handleMinimizedCardClick(e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            if (isCardMinimized && e.currentTarget.classList.contains('minimized')) {
+                maximizeCard(e.currentTarget);
+            }
+        }
+
+
+        function updateSwipeCounter() {
+            sharedGroupPreferences = groupPreferences;
+            sharedUserPreferences = userPreferences;
+            saveSharedData();
+            // Get unique locations that have been swiped by anyone (user + group members)
+            const swipedLocationIds = new Set();
+
+            // Add locations swiped by the user
+            userPreferences.forEach(pref => {
+                const location = locations.find(loc => loc.name === pref.locationName);
+                if (location) {
+                    swipedLocationIds.add(location.id);
+                }
+            });
+
+            // Add locations swiped by group members
+            Object.keys(groupPreferences).forEach(locationId => {
+                if (Object.keys(groupPreferences[locationId]).length > 0) {
+                    swipedLocationIds.add(parseInt(locationId));
+                }
+            });
+
+            // Update counter with number of unique locations
+            document.getElementById('likeCounter').textContent = swipedLocationIds.size;
+        }
+
+
+        function minimizeCard(cardElement) {
+            isCardMinimized = true;
+            cardElement.classList.add('minimized');
+
+            // Hide the undo button when minimized
+            const undoBtn = document.getElementById('undoBtn');
+            undoBtn.style.display = 'none';
+
+            // Remove swipe event listeners
+            cardElement.removeEventListener('mousedown', handleStart);
+            cardElement.removeEventListener('mousemove', handleMove);
+            cardElement.removeEventListener('mouseup', handleEnd);
+            cardElement.removeEventListener('mouseleave', handleEnd);
+            cardElement.removeEventListener('touchstart', handleStart);
+            cardElement.removeEventListener('touchmove', handleMove);
+            cardElement.removeEventListener('touchend', handleEnd);
+
+            // Add a dedicated click handler for maximizing
+            cardElement.addEventListener('click', handleMinimizedCardClick);
+            cardElement.addEventListener('touchend', handleMinimizedCardClick);
+        }
+
+
+        function maximizeCard(cardElement) {
+            // Add expanding class for smooth transition
+            cardElement.classList.add('expanding');
+
+            // Show the undo button again (if there are actions to undo)
+            updateUndoButtonVisibility();
+
+            // Use requestAnimationFrame to ensure the transition happens
+            requestAnimationFrame(() => {
+                isCardMinimized = false;
+                cardElement.classList.remove('minimized');
+
+                // After transition completes, clean up and re-enable interactions
+                setTimeout(() => {
+                    cardElement.classList.remove('expanding');
+                    cardElement.style.transform = '';
+
+                    // Remove the click handler
+                    cardElement.removeEventListener('click', handleMinimizedCardClick);
+                    cardElement.removeEventListener('touchend', handleMinimizedCardClick);
+
+                    // Re-add swipe handlers
+                    addSwipeHandlers(cardElement);
+
+                    // Re-evaluate scroll indicator visibility after maximizing
+                    setupScrollIndicator(cardElement);
+                }, 400);
+            });
+        }
+
+
+
+        // Update showResults to use group consensus
+        function showResults() {
+            stopGroupSimulation();
+
+            const groupResults = getGroupConsensusResults();
+            const topResult = groupResults[0];
+
+            let displayScore = 0;
+            if (topResult) {
+                displayScore = topResult.score;
+            }
+
+            document.getElementById('results').classList.add('show');
+            document.getElementById('groupScore').textContent = displayScore > 0 ? `+${displayScore}` : displayScore;
+        }
+
+        // Add this function to handle undo
+        function undoLastAction() {
+            if (userPreferences.length === 0 || currentIndex === 0) return;
+
+            // Remove the last preference
+            userPreferences.pop();
+
+            // Go back to previous card
+            currentIndex--;
+
+            // Update counter
+            updateSwipeCounter();
+
+            // Re-render the current card
+            renderCards();
+
+            // Update undo button visibility
+            updateUndoButtonVisibility();
+        }
+
+        // Add this function to show/hide undo button
+        function updateUndoButtonVisibility() {
+            const undoBtn = document.getElementById('undoBtn');
+            if (userPreferences.length > 0) {
+                undoBtn.style.display = 'flex';
+            } else {
+                undoBtn.style.display = 'none';
+            }
+        }
+
+        // Initialize group preferences for all locations
+        function initializeGroupSimulation() {
+            groupPreferences = {};
+            locations.forEach(location => {
+                groupPreferences[location.id] = {};
+            });
+        }
+        
+        // Start group simulation when user starts swiping
+        function startGroupSimulation() {
+            if (groupSimulationActive) return;
+
+            groupSimulationActive = true;
+            groupMembers.forEach(member => {
+                scheduleGroupMemberSwipe(member);
+            });
+        }
+
+        // Stop group simulation
+        function stopGroupSimulation() {
+            groupSimulationActive = false;
+            groupTimeouts.forEach(timeoutId => clearTimeout(timeoutId));
+            groupTimeouts = [];
+        }
+
+        // Schedule a group member's next swipe
+        function scheduleGroupMemberSwipe(member) {
+            if (!groupSimulationActive) return;
+
+            // Add some randomness to timing (±30%)
+            const baseSpeed = member.speed;
+            const randomVariation = (Math.random() - 0.5) * 0.6; // -30% to +30%
+            const actualSpeed = baseSpeed * (1 + randomVariation);
+
+            const timeoutId = setTimeout(() => {
+                simulateGroupMemberSwipe(member);
+                scheduleGroupMemberSwipe(member); // Schedule next swipe
+            }, actualSpeed);
+
+            groupTimeouts.push(timeoutId);
+        }
+
+        // Simulate a group member swiping
+        function simulateGroupMemberSwipe(member) {
+            // Find a location they haven't voted on yet
+            const availableLocations = locations.filter(location => {
+                return !groupPreferences[location.id].hasOwnProperty(member.name) &&
+                    location.id !== locations[Math.min(currentIndex, locations.length - 1)].id;
+            });
+
+            if (availableLocations.length === 0) return;
+
+            // Pick a random location from available ones
+            const randomLocation = availableLocations[Math.floor(Math.random() * availableLocations.length)];
+
+            // Determine vote based on member's preference with some randomness
+            const randomChance = Math.random();
+            const vote = randomChance < member.preference ? 1 : -1;
+
+            // Store the vote
+            groupPreferences[randomLocation.id][member.name] = vote;
+
+            // Show notification
+            showGroupSwipeNotification(member.name, randomLocation.name, vote);
+
+            // Update counter to show unique locations swiped
+            updateSwipeCounter(); // Changed from updateGroupScoreDisplay()
+        }
+
+
+        // Show a brief notification when group members swipe
+        function showGroupSwipeNotification(memberName, locationName, vote) {
+            const notification = document.createElement('div');
+            notification.className = 'group-notification';
+            notification.innerHTML = `
+                <span class="member-name">${memberName}</span> 
+                ${vote > 0 ? '👍' : '👎'} 
+                <span class="location-name">${locationName}</span>
+            `;
+            
+            document.body.appendChild(notification);
+            
+            // Remove notification after 2 seconds
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.parentNode.removeChild(notification);
+                }
+            }, 2000);
+        }
+
+        // Update group score display
+        function updateGroupScoreDisplay() {
+                // Use the same logic as updateSwipeCounter
+                updateSwipeCounter();
+            }
+
+        // Get group consensus for final results
+        function getGroupConsensusResults() {
+            const results = [];
+
+            locations.forEach(location => {
+                const userVote = userPreferences.find(pref => pref.locationName === location.name);
+                const groupVotes = groupPreferences[location.id];
+
+                if (userVote || Object.keys(groupVotes).length > 0) {
+                    let totalScore = 0;
+                    let voteCount = 0;
+
+                    // Add user vote
+                    if (userVote) {
+                        totalScore += userVote.preference;
+                        voteCount++;
+                    }
+
+                    // Add group votes
+                    Object.values(groupVotes).forEach(vote => {
+                        totalScore += vote;
+                        voteCount++;
+                    });
+
+                    results.push({
+                        location: location,
+                        score: totalScore,
+                        voteCount: voteCount,
+                        consensus: totalScore > 0 ? 'liked' : 'disliked'
+                    });
+                }
+            });
+
+            return results.sort((a, b) => b.score - a.score); // Sort by highest score
+        }
+
+        // Add this to your main page's JavaScript
+        document.querySelector('.heart-container').addEventListener('click', function () {
+            // Save current data before navigating
+            saveSharedData();
+            window.location.href = 'likes.html';
+        });
+
+        // Update your window.onload to initialize group simulation
+        window.onload = function () {
+            loadSharedData();
+            initializeGroupSimulation();
+            renderCards();
+
+            document.querySelector('.heart-container').addEventListener('click', function () {
+                saveSharedData();
+                window.location.href = 'likes_page.html'; // Make sure filename matches
+            });
+
+            document.getElementById('restartBtn').addEventListener('click', function () {
+                currentIndex = 0;
+                userPreferences = [];
+                stopGroupSimulation();
+                initializeGroupSimulation();
+                document.getElementById('results').classList.remove('show');
+                document.getElementById('likeCounter').textContent = '0'; // Reset to 0
+                updateUndoButtonVisibility();
+                renderCards();
+            });
+
+            document.getElementById('undoBtn').addEventListener('click', undoLastAction);
+        };
+    </script>
+</body>
+
+</html>
